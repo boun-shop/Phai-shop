@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MONO TOPUP // ร้านเติมเกมออนไลน์</title>
+    <style>
+      :root {
+        --bg: #070707;
+        --panel: #101010;
+        --panel-2: #181818;
+        --fg: #f5f5f5;
+        --muted: #9a9a9a;
+        --line: rgba(255, 255, 255, 0.14);
+        --line-strong: rgba(255, 255, 255, 0.36);
+        --white: #ffffff;
+        --black: #050505;
+        --ok: #22c55e;
+        --warn: #f59e0b;
+        --danger: #ef4444;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          "Noto Sans Thai",
+          "Noto Sans Lao",
+          sans-serif;
+        min-height: 100vh;
+      }
+
+      .bg-grid {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+        background-size: 32px 32px;
+        mask-image: radial-gradient(circle at 50% 10%, #000 35%, transparent 90%);
+      }
+
+      .wrap {
+        position: relative;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 16px 14px 64px;
+      }
+
+      /* Navbar */
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        background: rgba(16, 16, 16, 0.92);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px 16px;
+        position: sticky;
+        top: 10px;
+        z-index: 30;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        font-size: 16px;
+      }
+
+      .brand-badge {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--white);
+        box-shadow: 0 0 12px rgba(255, 255, 255, 0.85);
+      }
+
+      .nav-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .pill {
+        border: 1px solid var(--line-strong);
+        background: var(--panel-2);
+        color: var(--fg);
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .pill.admin {
+        background: var(--white);
+        color: var(--black);
+        border-color: var(--white);
+      }
+
+      button {
+        appearance: none;
+        border: 1px solid var(--line-strong);
+        background: var(--panel-2);
+        color: var(--fg);
+        padding: 9px 14px;
+        border-radius: 11px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition:
+          transform 0.08s ease,
+          background 0.18s ease,
+          border-color 0.18s ease,
+          opacity 0.18s ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      button:hover:not(:disabled) {
+        background: #252525;
+        border-color: var(--white);
+      }
+
+      button:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+
+      button.primary {
+        background: var(--white);
+        color: var(--black);
+        border-color: var(--white);
+      }
+
+      button.primary:hover:not(:disabled) {
+        background: #e4e4e4;
+      }
+
+      button.danger {
+        border-color: rgba(239, 68, 68, 0.5);
+        color: #fca5a5;
+      }
+
+      button.danger:hover:not(:disabled) {
+        background: rgba(239, 68, 68, 0.15);
+        border-color: var(--danger);
+      }
+
+      button.ok {
+        border-color: rgba(34, 197, 94, 0.5);
+        color: #86efac;
+      }
+
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      /* Hero Banner */
+      .hero {
+        margin-top: 16px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        overflow: hidden;
+        position: relative;
+        background: var(--panel);
+        min-height: 190px;
+        display: flex;
+        align-items: flex-end;
+      }
+
+      .hero img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.35;
+        filter: grayscale(100%) contrast(1.1);
+      }
+
+      .hero-content {
+        position: relative;
+        width: 100%;
+        padding: 24px 20px;
+        background: linear-gradient(to top, rgba(7, 7, 7, 0.96), rgba(7, 7, 7, 0.25));
+      }
+
+      .hero h1 {
+        margin: 0;
+        font-size: clamp(24px, 4.5vw, 36px);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .hero p {
+        margin: 6px 0 0;
+        color: #cfcfcf;
+        font-size: 14px;
+        max-width: 640px;
+        line-height: 1.55;
+      }
+
+      /* Tabs */
+      .tabs {
+        display: flex;
+        gap: 8px;
+        margin-top: 16px;
+        flex-wrap: wrap;
+      }
+
+      .tab-btn {
+        border-radius: 999px;
+        padding: 8px 16px;
+        font-size: 13px;
+      }
+
+      .tab-btn.active {
+        background: var(--white);
+        color: var(--black);
+        border-color: var(--white);
+      }
+
+      /* Grid */
+      .section-title {
+        margin: 22px 0 12px;
+        font-size: 16px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .games-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 14px;
+      }
+
+      .game-card {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        border-radius: 16px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        transition: border-color 0.2s ease, transform 0.15s ease;
+      }
+
+      .game-card:hover {
+        border-color: var(--line-strong);
+        transform: translateY(-2px);
+      }
+
+      .game-thumb {
+        width: 100%;
+        height: 135px;
+        object-fit: cover;
+        background: #141414;
+        filter: grayscale(85%);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .game-body {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 1;
+      }
+
+      .game-name {
+        font-weight: 800;
+        font-size: 15px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .game-cat {
+        font-size: 11px;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+
+      .game-desc {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.5;
+        flex: 1;
+      }
+
+      .panel {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        border-radius: 16px;
+        padding: 16px;
+        margin-top: 14px;
+      }
+
+      input,
+      select,
+      textarea {
+        width: 100%;
+        border: 1px solid var(--line);
+        background: var(--black);
+        color: var(--fg);
+        border-radius: 11px;
+        padding: 10px 12px;
+        font-size: 13px;
+        outline: none;
+        font-family: inherit;
+      }
+
+      input:focus,
+      select:focus,
+      textarea:focus {
+        border-color: var(--white);
+      }
+
+      label.field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 10px;
+      }
+
+      .pkg-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .pkg-card {
+        border: 1px solid var(--line);
+        background: var(--panel-2);
+        border-radius: 12px;
+        padding: 12px;
+        cursor: pointer;
+        transition: border-color 0.16s ease, background 0.16s ease;
+        position: relative;
+      }
+
+      .pkg-card:hover {
+        border-color: var(--line-strong);
+      }
+
+      .pkg-card.selected {
+        border-color: var(--white);
+        background: #242424;
+      }
+
+      .pkg-card.locked {
+        opacity: 0.5;
+        border-style: dashed;
+      }
+
+      .pkg-title {
+        font-weight: 800;
+        font-size: 14px;
+      }
+
+      .pkg-price {
+        margin-top: 4px;
+        font-size: 13px;
+        color: var(--white);
+        font-weight: 700;
+      }
+
+      .pkg-note {
+        margin-top: 4px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      /* Table */
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        margin-top: 10px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        min-width: 560px;
+      }
+
+      th,
+      td {
+        padding: 10px 12px;
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+        vertical-align: middle;
+      }
+
+      th {
+        background: var(--panel-2);
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      .status-tag {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid var(--line-strong);
+      }
+
+      .status-tag.done {
+        border-color: rgba(34, 197, 94, 0.5);
+        color: #86efac;
+      }
+
+      .status-tag.pending {
+        border-color: rgba(245, 158, 11, 0.5);
+        color: #fcd34d;
+      }
+
+      /* Modal */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.84);
+        backdrop-filter: blur(6px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+        z-index: 60;
+      }
+
+      .modal-backdrop.open {
+        display: flex;
+      }
+
+      .modal {
+        width: 100%;
+        max-width: 560px;
+        max-height: 90vh;
+        overflow-y: auto;
+        background: var(--panel);
+        border: 1px solid var(--line-strong);
+        border-radius: 18px;
+        padding: 18px;
+      }
+
+      .modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .modal-head h2 {
+        margin: 0;
+        font-size: 17px;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        transform: translateX(-50%) translateY(20px);
+        background: var(--white);
+        color: var(--black);
+        font-weight: 700;
+        font-size: 13px;
+        padding: 10px 16px;
+        border-radius: 999px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+        z-index: 90;
+        max-width: 90vw;
+        text-align: center;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      .admin-kpi {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .kpi-box {
+        border: 1px solid var(--line);
+        background: var(--panel-2);
+        border-radius: 12px;
+        padding: 12px;
+      }
+
+      .kpi-label {
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .kpi-val {
+        margin-top: 4px;
+        font-size: 20px;
+        font-weight: 800;
+      }
+
+      footer {
+        margin-top: 32px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg-grid"></div>
+
+    <div class="wrap">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-badge"></span>
+          <span id="storeNameEl">MONO TOPUP</span>
+        </div>
+
+        <div class="nav-actions">
+          <span class="pill hidden" id="userBadge"></span>
+          <span class="pill hidden" id="balanceBadge"></span>
+          <button id="btnAdminTab" class="hidden" type="button">⚙ แอดมิน</button>
+          <button id="btnOpenAuth" class="primary" type="button">เข้าสู่ระบบ</button>
+          <button id="btnLogout" class="hidden" type="button">ออกจากระบบ</button>
+        </div>
+      </header>
+
+      <!-- Hero Banner -->
+      <section class="hero">
+        <img
+          id="heroBannerImg"
+          src="https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80"
+          alt="Game Topup Banner"
+        />
+        <div class="hero-content">
+          <h1 id="heroTitleEl">ร้านเติมเกมออนไลน์ 24 ชั่วโมง</h1>
+          <p id="heroDescEl">
+            เลือกเกมที่ต้องการ ใส่ UID ให้ถูกต้อง แล้วกดยืนยันการสั่งซื้อได้ทันที รวดเร็ว ปลอดภัย รองรับการจัดการผ่านระบบแอดมินครบวงจร
+          </p>
+        </div>
+      </section>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="store" type="button">🛒 หน้าร้านเติมเกม</button>
+        <button class="tab-btn" data-tab="orders" type="button">📦 ประวัติการสั่งซื้อ</button>
+        <button class="tab-btn hidden" data-tab="admin" id="tabBtnAdmin" type="button">
+          👑 แผงควบคุมแอดมิน
+        </button>
+      </div>
+
+      <!-- TAB: STORE -->
+      <section id="tab-store">
+        <div class="section-title">
+          <span>เลือกเกมที่ต้องการเติม</span>
+          <span class="pill" id="gameCountPill">0 เกม</span>
+        </div>
+        <div class="games-grid" id="gamesGrid"></div>
+      </section>
+
+      <!-- TAB: ORDERS -->
+      <section id="tab-orders" class="hidden">
+        <div class="panel">
+          <div class="section-title" style="margin-top: 0">
+            <span>ประวัติการสั่งซื้อ</span>
+            <span class="pill" id="orderCountPill">0 รายการ</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>รหัสออเดอร์</th>
+                  <th>ผู้ใช้</th>
+                  <th>เกม / แพ็กเกจ</th>
+                  <th>UID</th>
+                  <th>ราคา</th>
+                  <th>สถานะ</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ADMIN -->
+      <section id="tab-admin" class="hidden">
+        <div class="panel">
+          <div class="section-title" style="margin-top: 0">
+            <span>👑 แผงควบคุมแอดมิน (TK15Y)</span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button class="ok" id="btnUnlockAll" type="button">🔓 ปลดล็อกทั้งหมด</button>
+              <button class="danger" id="btnResetDemo" type="button">↺ รีเซ็ตข้อมูลเริ่มต้น</button>
+            </div>
+          </div>
+
+          <div class="admin-kpi">
+            <div class="kpi-box">
+              <div class="kpi-label">สมาชิกทั้งหมด</div>
+              <div class="kpi-val" id="kpiUsers">0</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">เกมทั้งหมด</div>
+              <div class="kpi-val" id="kpiGames">0</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">ออเดอร์ทั้งหมด</div>
+              <div class="kpi-val" id="kpiOrders">0</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">ยอดขายรวม</div>
+              <div class="kpi-val" id="kpiRevenue">0 ฿</div>
+            </div>
+          </div>
+
+          <!-- จัดการเงินสมาชิก -->
+          <div class="panel" style="margin-top: 12px">
+            <div class="section-title" style="margin-top: 0">
+              <span>💰 เพิ่ม / ลด เงินให้สมาชิก</span>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                ชื่อผู้ใช้ (Username)
+                <select id="adminUserSelect"></select>
+              </label>
+              <label class="field">
+                จำนวนเงิน (ใส่ - เพื่อลด เช่น -50)
+                <input id="adminMoneyAmount" type="number" placeholder="เช่น 500" />
+              </label>
+            </div>
+            <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap">
+              <button class="primary" id="btnAdminAddMoney" type="button">+ ปรับยอดเงิน</button>
+              <button id="btnAdminQuick1000" type="button">เติม +1,000 ให้ตัวเอง</button>
+            </div>
+          </div>
+
+          <!-- ตั้งค่าร้านค้า -->
+          <div class="panel" style="margin-top: 12px">
+            <div class="section-title" style="margin-top: 0">
+              <span>🎨 ตั้งค่าร้านค้า & รูปแบนเนอร์</span>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                ชื่อร้านค้า
+                <input id="cfgStoreName" type="text" />
+              </label>
+              <label class="field">
+                หัวข้อหลักหน้าเว็บ
+                <input id="cfgHeroTitle" type="text" />
+              </label>
+              <label class="field">
+                ลิงก์รูปแบนเนอร์ (URL)
+                <input id="cfgBannerUrl" type="url" placeholder="https://..." />
+              </label>
+            </div>
+            <label class="field" style="margin-top: 10px">
+              คำอธิบายร้านค้า
+              <textarea id="cfgHeroDesc" rows="2"></textarea>
+            </label>
+            <div style="margin-top: 10px">
+              <button class="primary" id="btnSaveSettings" type="button">บันทึกการตั้งค่าร้าน</button>
+            </div>
+          </div>
+
+          <!-- เพิ่มเกมใหม่ -->
+          <div class="panel" style="margin-top: 12px">
+            <div class="section-title" style="margin-top: 0">
+              <span>➕ เพิ่มเกมใหม่เข้าร้าน</span>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                ชื่อเกม
+                <input id="newGameName" type="text" placeholder="เช่น Roblox" />
+              </label>
+              <label class="field">
+                หมวดหมู่
+                <input id="newGameCat" type="text" placeholder="เช่น Top-up / Card" />
+              </label>
+              <label class="field">
+                ลิงก์รูปปกเกม (URL)
+                <input id="newGameImg" type="url" placeholder="https://..." />
+              </label>
+            </div>
+            <label class="field" style="margin-top: 10px">
+              รายละเอียดสั้นๆ
+              <input id="newGameDesc" type="text" placeholder="เติมไว 5 นาทีเข้า" />
+            </label>
+            <div style="margin-top: 10px">
+              <button class="primary" id="btnAddGame" type="button">เพิ่มเกม</button>
+            </div>
+          </div>
+
+          <!-- รายการเกม (ลบ/ปลดล็อก) -->
+          <div class="panel" style="margin-top: 12px">
+            <div class="section-title" style="margin-top: 0">
+              <span>📋 จัดการเกมทั้งหมด</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ชื่อเกม</th>
+                    <th>หมวดหมู่</th>
+                
