@@ -141,6 +141,7 @@ async function load(){
    }catch{zoneErr=true}
   }
  }
+ try{C=await run(sb.from("categories").select().order("name"))}catch{C=[]}
  S=s;P=p;me=u;O=o;T=t;L=l;M=m;
 }
 const refresh=async()=>{await load();draw()};
@@ -172,7 +173,13 @@ const views={
  topups:()=>"<h2>ประวัติการเติมเงิน</h2>"+(mine(T).map(t=>card(row(`${baht(t.amount)}<div class="mut">อ้างอิง: ${esc(t.ref)}</div>${t.created_at?`<div class="mut">${when(t.created_at)}</div>`:""}`,`<b>${esc(t.status)}</b>`))).join("")||card("ยังไม่มีรายการ"))+`<details><summary>เงินเข้าบัญชีทั้งหมด</summary>${L.filter(l=>l.amount>0&&!l.source.startsWith("คืน")).map(l=>card(row(`${esc(l.source)}<div class="mut">${when(l.created_at)}</div>`,`<b>+${baht(l.amount)}</b>`))).join("")||card("ยังไม่มีรายการ")}</details>`,
  profile:()=>card(`${img(me.avatar,"qr")}<h2>${esc(me.display_name||who(me.email))}</h2><div class="mut">${esc(who(me.email))}</div>${btn("editme","แก้ไขโปรไฟล์","","w")}${btn("tab","เติมเงิน","wallet")}${admin()?"<div class=\"mut\">บัญชีแอดมิน</div>":""}`)+`<div class="stats"><div>ยอดคงเหลือ<b>${baht(me.balance)}</b></div><div>เงินเข้ารวม<b>${baht(L.filter(l=>l.amount>0&&!l.source.startsWith("คืน")).reduce((a,l)=>a+Number(l.amount),0))}</b></div><div>ออเดอร์<b>${mine(O).length}</b></div></div>`+btn("out","ออกจากระบบ"),
  home:()=>(S.announce?card(`<div class="desc">${esc(S.announce)}</div>`):"")+(S.shop_open===false?card("<b>ร้านปิดรับออเดอร์ชั่วคราว</b>"):"")+img(S.ad,"hero")+card(`<h2>${esc(S.shop_name)}</h2>${btn("tab","เติมเกม","shop","w")}${btn("tab","เติมเงิน","wallet")}<div>${contact()}</div>`),
- shop:()=>games().map(g=>card(`<h2>${esc(g)}</h2>`+P.filter(p=>p.game===g).map(p=>`<div data-a="buy" data-id="${p.id}">`+row(`${img(p.img,"thumb")}${esc(p.name)} · ${baht(p.price)}<div class="mut">เหลือ ${p.stock}</div>${p.note?`<div class="mut desc">${esc(p.note)}</div>`:""}`,btn("buy",p.stock?"ซื้อ":"หมด",p.id,"w",!p.stock))+"</div>").join(""))).join("")||card("ยังไม่มีสินค้า"),
+ shop:()=>{
+  const names=[...new Set([...C.map(c=>c.name),...games()])];
+  if(cat!==null&&!names.includes(cat))cat=null;
+  if(cat===null)return"<h2>เลือกหมวดหมู่</h2>"+(admin()?btn("catadd","+ หมวดหมู่","","w"):"")+(names.map(n=>{const c=C.find(x=>x.name===n);return`<div class="card" data-a="opencat" data-id="${esc(n)}">${img(c?.img)}<h2>${esc(n)}</h2>${c?.note?`<div class="desc">${esc(c.note)}</div>`:""}<div class="mut">${P.filter(p=>p.game===n).length} รายการ</div>${btn("opencat","ดูสินค้า",n,"w")}</div>`}).join("")||card("ยังไม่มีหมวดหมู่"));
+  const c=C.find(x=>x.name===cat),list=P.filter(p=>p.game===cat);
+  return btn("tab","‹ หมวดหมู่ทั้งหมด","shop")+(admin()?btn("catedit","แก้หมวด")+btn("catdel","ลบหมวด")+btn("catprod","+ สินค้า","","w"):"")
+  +card(`${img(c?.img)}<h2>${esc(cat)}</h2>${c?.note?`<div class="desc">${esc(c.note)}</div>`:""}`+(list.map(p=>`<div data-a="buy" data-id="${p.id}">`+row(`${img(p.img,"thumb")}${esc(p.name)} · ${baht(p.price)}<div class="mut">เหลือ ${p.stock}</div>${p.note?`<div class="mut desc">${esc(p.note)}</div>`:""}`,btn("buy",p.stock?"ซื้อ":"หมด",p.id,"w",!p.stock))+"</div>").join("")||'<div class="mut">ยังไม่มีสินค้า</div>'))},
  wallet:()=>"<h2>เติมเงิน</h2>"+card(`<b>ช่องทางที่ 1: สแกน QR</b>${S.qr?img(S.qr,"qr")+'<div class="mut">แตะรูปเพื่อซูม</div>':""||'<div class="mut">ยังไม่มีรูป QR</div>'}`)+card(`<b>ช่องทางที่ 2: ติดต่อแอดมิน</b><div>${contact()}</div>`)+(admin()?"":btn("top","แจ้งโอนแล้ว","","w"))+(admin()?T:[]).map(t=>card(`${esc(t.profiles?.display_name||who(t.profiles?.email))} · ${baht(t.amount)}<div class="mut">อ้างอิง: ${esc(t.ref)}</div><b>${esc(t.status)}</b> ${admin()&&t.status==="รอ"?btn("topok","อนุมัติ",t.id,"w")+btn("topno","ปฏิเสธ",t.id):""}`)).join(""),
  orders:()=>(admin()?"<h2>ออเดอร์</h2>":"<h2>ประวัติการเติมเกม</h2>"+(note()?card(`<div class="desc">${esc(note())}</div>`):""))+(admin()?`<input id="q" placeholder="ค้นหาชื่อ สินค้า หรือ ID" value="${esc(q)}">`+["ทั้งหมด","รอ","สำเร็จ","ยกเลิก"].map(x=>btn("filter",x,x,x===flt?"on":"")).join(""):"")+((admin()?O.filter(o=>flt==="ทั้งหมด"||o.status===flt):mine(O)).map(o=>`<details class="card" data-o="${o.id}"><summary><b>${esc(admin()?o.profiles?.display_name||who(o.profiles?.email):o.item)}</b> · ${esc(o.status)}</summary><div><b>${esc(o.item)}</b> · ${baht(o.price)}</div><div class="desc">${esc(o.uid)}</div><div class="mut">${esc(o.profiles?.display_name||who(o.profiles?.email))} · ${new Date(o.created_at).toLocaleString("th-TH")}</div>${admin()&&o.message?`<div class="card">ข้อความที่ส่งแล้ว: ${esc(o.message)}</div>`:""}<b>${esc(o.status)}</b> ${admin()?btn("msg","ส่งข้อความ",o.id):""}${admin()&&o.status==="รอ"?btn("ok","สำเร็จ",o.id,"w")+btn("cancel","ยกเลิก+คืนเงิน",o.id):""}</details>`).join("")||"ยังไม่มีรายการ"),
  products:()=>btn("add","+ เพิ่มสินค้า","","w")+P.map(p=>card(row(`${img(p.img,"thumb")}${esc(p.game)} · ${esc(p.name)}<div class="mut">${baht(p.price)} · สต็อก ${p.stock}</div>`,btn("minus","−1",p.id,"",!p.stock)+btn("plus","+1",p.id,"w")+btn("edit","แก้ไข",p.id)+btn("del","ลบ",p.id)))).join(""),
@@ -198,7 +205,7 @@ function draw(){
  if(admin())tabs.push(["orders","ออเดอร์"]);
  if(admin())tabs.push(["products","สินค้า/สต็อก"],["members","สมาชิก"],["settings","ตั้งค่าร้าน"]);
  if(!tabs.some(t=>t[0]===tab))tab="home";
- $("nav").innerHTML=`<div class="ver">เวอร์ชัน ${admin()?"1.0.3.1 (ตัวทดลองแอดมิน)":"1.0.3"}</div>`+tabs.map(([k,l])=>btn("tab",l,k,k===tab?"on":"")).join("");
+ $("nav").innerHTML=`<div class="ver">เวอร์ชัน ${admin()?"1.0.4.1 (ตัวทดลองแอดมิน)":"1.0.4"}</div>`+tabs.map(([k,l])=>btn("tab",l,k,k===tab?"on":"")).join("");
  sessionStorage.setItem("tab",tab);
  $("view").className=shown===tab?"":"in";shown=tab;
  const open=[...document.querySelectorAll("details[data-o][open]")].map(d=>d.dataset.o);
@@ -231,7 +238,7 @@ async function upload(file,dir=""){
  return sb.storage.from("images").getPublicUrl(name).data.publicUrl;
 }
 const whole=(v,min=0)=>{if(!/^\d+$/.test(String(v).trim())||+v<min)throw Error("ตัวเลขไม่ถูกต้อง");return+v};
-const productForm=p=>ask(p?"แก้ไขสินค้า":"เพิ่มสินค้า",[["game","ชื่อเกม",p?.game],["name","ชื่อสินค้า",p?.name],["price","ราคา",p?.price,"number"],["stock","สต็อก",p?.stock,"number"],["note","รายละเอียดสินค้า / วิธีเติม (ลูกค้าเห็น)",p?.note,"area"],["pic","รูปสินค้า","","file"]],async f=>{
+const productForm=(p,g)=>ask(p?"แก้ไขสินค้า":"เพิ่มสินค้า",[["game","หมวดหมู่ / ชื่อเกม",p?.game??g],["name","ชื่อสินค้า",p?.name],["price","ราคา",p?.price,"number"],["stock","สต็อก",p?.stock,"number"],["note","รายละเอียดสินค้า / วิธีเติม (ลูกค้าเห็น)",p?.note,"area"],["pic","รูปสินค้า","","file"]],async f=>{
  const v={game:f.game.trim(),name:f.name.trim(),price:whole(f.price,1),stock:whole(f.stock),note:f.note.trim()};
  if(!v.game||!v.name)throw Error("กรอกชื่อให้ครบ");
  if(f.pic.size)v.img=await upload(f.pic);
@@ -246,6 +253,18 @@ const zoneForm=z=>ask(z?"แก้ไขหมวดหมู่":"สร้า�
  if(f.pic.size)v.img=await upload(f.pic);
  await run(z?sb.from("zones").update(v).eq("id",z.id):sb.from("zones").insert(v));
 });
+let C=[],cat=null;
+const catForm=old=>{const c=C.find(x=>x.name===old);ask(old!==undefined?"แก้ไขหมวดหมู่":"สร้างหมวดหมู่",[["name","ชื่อหมวดหมู่ (เช่น ชื่อเกม)",old],["note","ข้อความในหมวด",c?.note||"","area"],["pic","รูปหมวดหมู่","","file"]],async f=>{
+ const name=f.name.trim();if(!name)throw Error("ใส่ชื่อหมวดหมู่");
+ if(name!==old&&(C.some(x=>x.name===name)||games().includes(name)))throw Error("มีชื่อหมวดนี้แล้ว");
+ const v={name,note:f.note.trim(),img:f.pic.size?await upload(f.pic):c?.img??null};
+ await run(sb.from("categories").upsert(v));
+ if(old!==undefined&&name!==old){
+  await run(sb.from("products").update({game:name}).eq("game",old));
+  await run(sb.from("categories").delete().eq("name",old));
+  cat=name;
+ }
+})};
 const shopHead=()=>`<div class="shop"><b>${esc(S.shop_name)}</b><p>🎮 เติมเกมง่าย ใช้แค่ ID ผู้เล่น</p><p>📦 ติดตามสถานะออเดอร์ได้ในเว็บ</p><p>💬 มีปัญหาทักแอดมินได้</p></div>`;
 let human=false;
 const num=k=>+sessionStorage.getItem(k)||0;
@@ -308,6 +327,11 @@ const acts={
  filter:id=>{flt=id;draw()},
  zf:id=>{zf=id;draw()},
  zadd:()=>zoneForm(),
+ opencat:id=>{cat=id;draw();scrollTo(0,0)},
+ catadd:()=>catForm(),
+ catedit:()=>catForm(cat),
+ catprod:()=>productForm(undefined,cat),
+ catdel:async()=>{if(P.some(p=>p.game===cat))return toast("ลบหรือย้ายสินค้าในหมวดนี้ก่อน");if(confirm("ลบหมวดนี้?")){await run(sb.from("categories").delete().eq("name",cat));cat=null;await refresh()}},
  contacttext:()=>ask("ข้อความติดต่อแอดมิน",[["contact_text","ข้อความที่ลูกค้าเห็น (เว้นว่างเพื่อซ่อน)",S.contact_text||"","area"]],f=>setShop({contact_text:f.contact_text.trim()})),
  uibg:()=>ask("รูปพื้นหลังหน้าต่าง",[["pic","เลือกรูป","","file"]],async f=>{if(!f.pic.size)throw Error("กรุณาเลือกรูป");await setShop({ui_bg:await upload(f.pic)})}),
  uibgoff:async()=>{await setShop({ui_bg:null});await refresh()},
@@ -321,7 +345,7 @@ const acts={
  bgoff:async()=>{await setShop({bg:null});await refresh()},
  announce:()=>ask("ประกาศหน้าหลัก",[["announce","ข้อความ (เว้นว่างเพื่อซ่อน)",S.announce||"","area"]],f=>setShop({announce:f.announce.trim()})),
  shoptoggle:async()=>{await setShop({shop_open:S.shop_open===false});await refresh()},
- tab:id=>{q="";tab=id;$("nav").classList.remove("open");draw();scrollTo(0,0);return refresh()},
+ tab:id=>{q="";cat=null;tab=id;$("nav").classList.remove("open");draw();scrollTo(0,0);return refresh()},
  in:()=>auth(false),
  reg:()=>auth(true),
  out:async()=>{
@@ -389,7 +413,7 @@ document.onclick=async e=>{
  const b=e.target.closest("[data-a]");if(!b)return;
  try{await acts[b.dataset.a](b.dataset.id)}catch(err){toast(thai(err.message))}
 };
-const snap=()=>JSON.stringify([me,O,T,L,P,S]);
+const snap=()=>JSON.stringify([me,O,T,L,P,S,C]);
 setInterval(async()=>{
  if(!me||document.hidden)return;
  ping();
