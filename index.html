@@ -72,6 +72,21 @@ details.card[open] summary{margin-bottom:8px;border-bottom:1px solid #333;paddin
 @keyframes shine{to{background-position:-200%}}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .pick button{font-size:32px;min-height:70px;border-radius:16px}
+dialog{transition:border-color .2s}
+dialog::backdrop{backdrop-filter:blur(6px)}
+dialog:has(.shop){border-radius:24px;padding:18px;animation:up .45s cubic-bezier(.22,1,.36,1)}
+@keyframes up{from{opacity:0;transform:translateY(28px)}}
+dialog:has(.shop) h2{border:0;padding:0;text-align:center}
+dialog:has(.shop) form button{width:100%;margin:4px 0}
+dialog:has(.shop) .err:not(:empty){background:#d91e18;border:0;font-size:20px;font-weight:700;text-align:center;padding:14px}
+dialog:has(.shop) .err:not(:empty)::before{content:"✕ ";font-size:28px}
+dialog:has(.shop) .err:not(:empty)::after{content:"กรุณาลองอีกครั้ง";display:block;font-size:16px}
+#ok{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000d;color:#22c55e;font-size:24px;font-weight:700}
+#ok b{font-size:80px;line-height:1;border:6px solid;border-radius:50%;width:130px;height:130px;display:grid;place-items:center;animation:pop .4s}
+.mem{padding:6px 10px;margin:6px 0;border-radius:12px;font-size:13px}
+.mem summary .thumb{width:28px!important;height:28px}
+select{width:100%;background:#000;color:#fff;border:1px solid #777;border-radius:8px;padding:8px;font:inherit}
+.chips .thumb{width:24px!important;height:24px;margin-right:4px}
 </style>
 </head>
 <body>
@@ -104,7 +119,14 @@ async function load(){
   u=await run(sb.from("profiles").select().eq("id",session.user.id).single());
   [o,t]=await Promise.all(["orders","topups"].map(n=>run(sb.from(n).select("*,profiles(email,display_name)").order("id",{ascending:false}).limit(100))));
   l=await run(sb.from("money_log").select().eq("user_id",u.id).order("id",{ascending:false}).limit(1000));
-  if(u.is_admin)m=await run(sb.from("profiles").select().order("email"));
+  if(u.is_admin){
+   m=await all(()=>sb.from("profiles").select().order("email").order("id"));
+   try{
+    Z=await run(sb.from("zones").select().order("name"));
+    MZ=Object.fromEntries((await all(()=>sb.from("member_zone").select().order("user_id"))).map(x=>[x.user_id,String(x.zone_id)]));
+    zoneErr=false;
+   }catch{zoneErr=true}
+  }
  }
  S=s;P=p;me=u;O=o;T=t;L=l;M=m;
 }
@@ -141,7 +163,13 @@ const views={
  wallet:()=>"<h2>เติมเงิน</h2>"+card(`<b>ช่องทางที่ 1: สแกน QR</b>${img(S.qr,"qr")||'<div class="mut">ยังไม่มีรูป QR</div>'}`)+card(`<b>ช่องทางที่ 2: ติดต่อแอดมิน</b><div>${contact()}</div>`)+(admin()?"":btn("top","แจ้งโอนแล้ว","","w"))+(admin()?T:[]).map(t=>card(`${esc(t.profiles?.display_name||who(t.profiles?.email))} · ${baht(t.amount)}<div class="mut">อ้างอิง: ${esc(t.ref)}</div><b>${esc(t.status)}</b> ${admin()&&t.status==="รอ"?btn("topok","อนุมัติ",t.id,"w")+btn("topno","ปฏิเสธ",t.id):""}`)).join(""),
  orders:()=>(admin()?"<h2>ออเดอร์</h2>":"<h2>ประวัติการเติมเกม</h2>"+(note()?card(`<div class="desc">${esc(note())}</div>`):""))+(admin()?`<input id="q" placeholder="ค้นหาชื่อ สินค้า หรือ ID" value="${esc(q)}">`+["ทั้งหมด","รอ","สำเร็จ","ยกเลิก"].map(x=>btn("filter",x,x,x===flt?"on":"")).join(""):"")+((admin()?O.filter(o=>flt==="ทั้งหมด"||o.status===flt):mine(O)).map(o=>`<details class="card" data-o="${o.id}"><summary><b>${esc(admin()?o.profiles?.display_name||who(o.profiles?.email):o.item)}</b> · ${esc(o.status)}</summary><div><b>${esc(o.item)}</b> · ${baht(o.price)}</div><div class="desc">${esc(o.uid)}</div><div class="mut">${esc(o.profiles?.display_name||who(o.profiles?.email))} · ${new Date(o.created_at).toLocaleString("th-TH")}</div>${admin()&&o.message?`<div class="card">ข้อความที่ส่งแล้ว: ${esc(o.message)}</div>`:""}<b>${esc(o.status)}</b> ${admin()?btn("msg","ส่งข้อความ",o.id):""}${admin()&&o.status==="รอ"?btn("ok","สำเร็จ",o.id,"w")+btn("cancel","ยกเลิก+คืนเงิน",o.id):""}</details>`).join("")||"ยังไม่มีรายการ"),
  products:()=>btn("add","+ เพิ่มสินค้า","","w")+P.map(p=>card(row(`${img(p.img,"thumb")}${esc(p.game)} · ${esc(p.name)}<div class="mut">${baht(p.price)} · สต็อก ${p.stock}</div>`,btn("minus","−1",p.id,"",!p.stock)+btn("plus","+1",p.id,"w")+btn("edit","แก้ไข",p.id)+btn("del","ลบ",p.id)))).join(""),
- members:()=>`<h2>สมาชิก · ออนไลน์ ${M.filter(online).length} คน</h2><input id="q" placeholder="ค้นหาสมาชิก" value="${esc(q)}">`+[...M].sort((a,b)=>online(b)-online(a)).map(u=>card(row(`${img(u.avatar,"thumb")}${esc(u.display_name||who(u.email))}<div class="mut">${online(u)?"🟢 ออนไลน์":u.last_seen?"ออฟไลน์ · ล่าสุด "+when(u.last_seen):"ออฟไลน์"}</div><div class="mut">${esc(who(u.email))}</div><div class="mut">${baht(u.balance)}</div>`,btn("addmoney","+ เติมเงิน",u.id,"w")+btn("money","แก้ยอดเงิน",u.id)))).join(""),
+ members:()=>{const count=k=>M.filter(u=>zoneOf(u)===k).length,z=Z.find(x=>String(x.id)===zf);
+  if(zf!=="all"&&zf!=="none"&&!z)zf="all";
+  return`<h2>สมาชิก ${M.length} คน · ออนไลน์ ${M.filter(online).length}</h2>`+(zoneErr?'<div class="err">โหลดหมวดหมู่ไม่ได้ ตรวจว่ารัน SQL แล้ว</div>':"")
+  +`<div class="chips">${btn("zf",`ทั้งหมด ${M.length}`,"all",zf==="all"?"on":"")}${btn("zf",`ยังไม่จัด ${count("none")}`,"none",zf==="none"?"on":"")}${Z.map(x=>btn("zf",`${img(x.img,"thumb")}${esc(x.name)} ${count(String(x.id))}`,x.id,zf===String(x.id)?"on":"")).join("")}${btn("zadd","+ หมวดหมู่","","w")}</div>`
+  +(z?btn("zedit","แก้ชื่อ/รูป",z.id)+btn("zdel","ลบหมวดนี้",z.id):"")
+  +`<input id="q" placeholder="ค้นหาชื่อหรืออีเมล" value="${esc(q)}">`
+  +[...M].filter(u=>zf==="all"||zoneOf(u)===zf).sort((a,b)=>online(b)-online(a)).map(u=>`<details class="card mem" data-o="${u.id}"><summary>${online(u)?"🟢 ":""}${img(u.avatar,"thumb")}<b>${esc(u.display_name||who(u.email))}</b> · ${baht(u.balance)}</summary><div class="mut">${esc(who(u.email))} · ${u.last_seen?"ล่าสุด "+when(u.last_seen):"ออฟไลน์"}</div><select data-zone="${u.id}" aria-label="หมวดหมู่"><option value="">ยังไม่จัดหมวด</option>${Z.map(x=>`<option value="${x.id}" ${zoneOf(u)===String(x.id)?"selected":""}>${esc(x.name)}</option>`).join("")}</select>${btn("addmoney","+ เติมเงิน",u.id,"w")+btn("money","แก้ยอดเงิน",u.id)}</details>`).join("")},
  settings:()=>`<h2>ตั้งค่าร้าน</h2><div class="stats"><div>ยอดขาย<b>${baht(O.filter(o=>o.status==="สำเร็จ").reduce((a,o)=>a+Number(o.price),0))}</b></div><div>ออเดอร์<b>${O.length}</b></div><div>สมาชิก<b>${M.length}</b></div><div>ออนไลน์<b>${M.filter(online).length}</b></div><div>รอดำเนินการ<b>${O.filter(o=>o.status==="รอ").length}</b></div><div>เติมเงินรออนุมัติ<b>${T.filter(t=>t.status==="รอ").length}</b></div></div>${btn("config","ชื่อร้าน / ลิงก์ติดต่อ","","w")}${btn("media","รูป QR / โฆษณา")}${btn("note","แก้ข้อความแจ้งลูกค้า")}${btn("announce","ประกาศหน้าหลัก")}${btn("bg","รูปพื้นหลังเว็บ")}${S.bg?btn("bgoff","ลบรูปพื้นหลัง"):""}${btn("shoptoggle",S.shop_open===false?"เปิดรับออเดอร์":"ปิดรับออเดอร์")}${btn("adtoggle",S.ad_on?"ปิดโฆษณาเด้ง":"เปิดโฆษณาเด้ง")}`
 };
 
@@ -156,7 +184,7 @@ function draw(){
  if(admin())tabs.push(["orders","ออเดอร์"]);
  if(admin())tabs.push(["products","สินค้า/สต็อก"],["members","สมาชิก"],["settings","ตั้งค่าร้าน"]);
  if(!tabs.some(t=>t[0]===tab))tab="home";
- $("nav").innerHTML=`<div class="ver">เวอร์ชัน ${admin()?"1.0.1.2 (ตัวทดลองแอดมิน)":"1.0.1"}</div>`+tabs.map(([k,l])=>btn("tab",l,k,k===tab?"on":"")).join("");
+ $("nav").innerHTML=`<div class="ver">เวอร์ชัน ${admin()?"1.0.2.1 (ตัวทดลองแอดมิน)":"1.0.2"}</div>`+tabs.map(([k,l])=>btn("tab",l,k,k===tab?"on":"")).join("");
  sessionStorage.setItem("tab",tab);
  $("view").className=shown===tab?"":"in";shown=tab;
  const open=[...document.querySelectorAll("details[data-o][open]")].map(d=>d.dataset.o);
@@ -194,6 +222,15 @@ const productForm=p=>ask(p?"แก้ไขสินค้า":"เพิ่ม�
  if(!v.game||!v.name)throw Error("กรอกชื่อให้ครบ");
  if(f.pic.size)v.img=await upload(f.pic);
  await run(p?sb.from("products").update(v).eq("id",p.id):sb.from("products").insert(v));
+});
+const okMark=m=>{const e=document.createElement("div");e.id="ok";e.setAttribute("role","status");e.innerHTML=`<b>✓</b><p>${m}</p>`;document.body.append(e);setTimeout(()=>e.remove(),1800)};
+let Z=[],MZ={},zf="all",zoneErr=false;
+const all=async q=>{let out=[];for(let i=0;;i+=1000){const d=await run(q().range(i,i+999));out=out.concat(d);if(d.length<1000)return out}};
+const zoneOf=u=>MZ[u.id]||"none";
+const zoneForm=z=>ask(z?"แก้ไขหมวดหมู่":"สร้างหมวดหมู่",[["name","ชื่อหมวดหมู่",z?.name],["pic","รูปหมวดหมู่","","file"]],async f=>{
+ const v={name:f.name.trim()};if(!v.name)throw Error("ใส่ชื่อหมวดหมู่");
+ if(f.pic.size)v.img=await upload(f.pic);
+ await run(z?sb.from("zones").update(v).eq("id",z.id):sb.from("zones").insert(v));
 });
 const shopHead=()=>`<div class="shop"><b>${esc(S.shop_name)}</b><p>🎮 เติมเกมง่าย ใช้แค่ ID ผู้เล่น</p><p>📦 ติดตามสถานะออเดอร์ได้ในเว็บ</p><p>💬 มีปัญหาทักแอดมินได้</p></div>`;
 let human=false;
@@ -247,6 +284,7 @@ const authForm=reg=>{ask(reg?"สมัครสมาชิก":"เข้า�
   email+=DOMAIN;
  }else if(reg&&email.endsWith(DOMAIN))throw Error("ใส่เฉพาะชื่อ");
  await run(reg?sb.auth.signUp({email,password:f.password}):sb.auth.signInWithPassword({email,password:f.password}));
+ okMark(reg?"สมัครสมาชิกสำเร็จ":"เข้าสู่ระบบสำเร็จ");
 });$("dlg").insertAdjacentHTML("afterbegin",shopHead())};
 const setShop=v=>run(sb.from("settings").update(v).eq("id",1));
 const find=id=>P.find(p=>p.id==id);
@@ -254,6 +292,10 @@ const stock=async(id,n)=>{await run(sb.from("products").update({stock:Math.max(0
 
 const acts={
  filter:id=>{flt=id;draw()},
+ zf:id=>{zf=id;draw()},
+ zadd:()=>zoneForm(),
+ zedit:id=>zoneForm(Z.find(z=>z.id==id)),
+ zdel:async id=>{if(confirm("ลบหมวดนี้? สมาชิกจะไม่ถูกลบ")){await run(sb.from("zones").delete().eq("id",id));zf="all";await refresh()}},
  plus:id=>stock(id,1),
  minus:id=>stock(id,-1),
  bg:()=>ask("รูปพื้นหลังเว็บ",[["pic","เลือกรูป (แนวตั้งจะพอดีกับมือถือ)","","file"]],async f=>{
@@ -306,6 +348,11 @@ const acts={
  note:()=>ask("ข้อความในหน้าประวัติการเติมเกม",[["order_note","ข้อความ (เว้นว่างเพื่อซ่อน)",note(),"area"]],f=>setShop({order_note:f.order_note.trim()})),
  adtoggle:async()=>{await setShop({ad_on:!S.ad_on});await refresh()}
 };
+document.onchange=async e=>{
+ const id=e.target.dataset.zone;if(!id)return;
+ try{await run(e.target.value?sb.from("member_zone").upsert({user_id:id,zone_id:+e.target.value}):sb.from("member_zone").delete().eq("user_id",id));e.target.blur();await refresh();toast("ย้ายหมวดแล้ว")}
+ catch(err){toast(thai(err.message))}
+};
 document.oninput=e=>{if(e.target.id==="q"){q=e.target.value;search()}};
 const ping=()=>{if(me&&!document.hidden)sb.rpc("ping").then(()=>{})};
 document.onclick=async e=>{
@@ -318,7 +365,7 @@ const snap=()=>JSON.stringify([me,O,T,L,P,S]);
 setInterval(async()=>{
  if(!me||document.hidden)return;
  ping();
- if($("dlg").open||document.activeElement?.id==="q")return;
+ if($("dlg").open||document.activeElement?.id==="q"||document.activeElement?.tagName==="SELECT")return;
  try{const before=snap();await load();if(before!==snap())draw()}catch{}
 },15000);
 load().then(async()=>{
