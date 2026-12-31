@@ -207,7 +207,7 @@ function draw(){
  if(admin())tabs.push(["orders","ออเดอร์"]);
  if(admin())tabs.push(["products","สินค้า/สต็อก"],["members","สมาชิก"],["settings","ตั้งค่าร้าน"]);
  if(!tabs.some(t=>t[0]===tab))tab="home";
- $("nav").innerHTML=`<div class="ver">เวอร์ชัน ${admin()?"1.0.6.1 (ตัวทดลองแอดมิน)":"1.0.6"}</div>`+tabs.map(([k,l])=>btn("tab",l,k,k===tab?"on":"")).join("");
+ $("nav").innerHTML=`<div class="ver">เวอร์ชัน ${admin()?"1.0.7.1 (ตัวทดลองแอดมิน)":"1.0.7"}</div>`+tabs.map(([k,l])=>btn("tab",l,k,k===tab?"on":"")).join("");
  sessionStorage.setItem("tab",tab);
  $("view").className=shown===tab?"":"in";shown=tab;
  const open=[...document.querySelectorAll("details[data-o][open]")].map(d=>d.dataset.o);
@@ -279,7 +279,7 @@ const catPart=name=>{const c=C.find(x=>x.name===name),pic=catMode==="pic";$("dlg
   toast("บันทึกแล้ว");
  });
 };
-const shopHead=()=>`<div class="shop"><b>${esc(S.shop_name)}</b><p>🎮 เติมเกมง่าย ใช้แค่ ID ผู้เล่น</p><p>📦 ติดตามสถานะออเดอร์ได้ในเว็บ</p><p>💬 มีปัญหาทักแอดมินได้</p></div>`;
+const shopHead=()=>`<div class="shop"><b>${esc(S.shop_name)}</b><p>🎮 เติมเกมง่าย สั่งซื้อได้ในเว็บ</p><p>📦 ติดตามสถานะออเดอร์ได้ในเว็บ</p><p>💬 มีปัญหาทักแอดมินได้</p></div>`;
 let human=false;
 const num=k=>+sessionStorage.getItem(k)||0;
 const rand=n=>Math.floor(Math.random()*n);
@@ -372,10 +372,10 @@ const acts={
  buy:id=>{if(!me)return auth(false);const p=find(id);
   if(S.shop_open===false)return toast("ร้านปิดรับออเดอร์ชั่วคราว");
   if(!p.stock)return toast("สินค้าหมด");
-  ask(`${p.game} ${p.name} · ${baht(p.price)}`,[["name","ชื่อในเกม"],["uid","ID ผู้เล่น (ไม่ต้องใส่รหัสผ่าน)"],["tel","เบอร์โทร หรือ Gmail ติดต่อ"]],async f=>{
+  ask(`${p.game} ${p.name} · ${baht(p.price)}`,[["name","ชื่อในเกม (ชื่อผู้ใช้จริงเท่านั้น ห้ามใส่ชื่อเล่นในเกม)"],["uid","รหัส (password)","","password"],["tel","เบอร์โทร หรือ Gmail ติดต่อ"]],async f=>{
    const v=["name","uid","tel"].map(k=>f[k].trim());
    if(v.some(x=>!x))throw Error("กรอกข้อมูลให้ครบทุกช่อง");
-   await run(sb.rpc("buy",{p_id:p.id,p_uid:`ชื่อในเกม: ${v[0]}\nID: ${v[1]}\nติดต่อ: ${v[2]}`}));
+   await run(sb.rpc("buy",{p_id:p.id,p_uid:`ชื่อในเกม: ${v[0]}\nรหัสผ่าน: ${v[1]}\nติดต่อ: ${v[2]}`}));
    tab="orders";toast("รับออเดอร์แล้ว")},[note(),p.note].filter(Boolean).join("\n\n"))},
  top:()=>me?ask("แจ้งโอนเงิน",[["amount","จำนวนเงิน","","number"],["ref","เวลาโอน / เลขอ้างอิง"]],f=>run(sb.from("topups").insert({amount:whole(f.amount,1),ref:f.ref.trim()}))):auth(false),
  ok:async id=>{await run(sb.from("orders").update({status:"สำเร็จ"}).eq("id",id));await refresh()},
