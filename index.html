@@ -100,6 +100,7 @@ h2{margin:16px 0 10px}
 #zoom .bar{display:flex;justify-content:center;gap:6px;padding:8px}
 .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .menu-grid button{margin:0;border-radius:14px}
+.prod .thumb{width:76px!important;height:76px}
 </style>
 </head>
 <body>
@@ -179,7 +180,8 @@ const views={
   if(cat===null)return"<h2>เลือกหมวดหมู่</h2>"+(admin()?btn("catadd","+ หมวดหมู่","","w")+btn("choose","ภาพหมวดหมู่","pic")+btn("choose","ข้อความหมวดหมู่","note"):"")+(names.map(n=>{const c=C.find(x=>x.name===n);return`<div class="card" data-a="opencat" data-id="${esc(n)}">${img(c?.img)}<h2>${esc(n)}</h2>${c?.note?`<div class="desc">${esc(c.note)}</div>`:""}<div class="mut">${P.filter(p=>p.game===n).length} รายการ</div>${btn("opencat","ดูสินค้า",n,"w")}</div>`}).join("")||card("ยังไม่มีหมวดหมู่"));
   const c=C.find(x=>x.name===cat),list=P.filter(p=>p.game===cat);
   return btn("tab","‹ หมวดหมู่ทั้งหมด","shop")+(admin()?btn("catedit","แก้หมวด")+btn("catdel","ลบหมวด")+btn("catprod","+ สินค้า","","w"):"")
-  +card(`${img(c?.img)}<h2>${esc(cat)}</h2>${c?.note?`<div class="desc">${esc(c.note)}</div>`:""}`+(list.map(p=>`<div data-a="buy" data-id="${p.id}">`+row(`${img(p.img,"thumb")}${esc(p.name)} · ${baht(p.price)}<div class="mut">เหลือ ${p.stock}</div>${p.note?`<div class="mut desc">${esc(p.note)}</div>`:""}`,btn("buy",p.stock?"ซื้อ":"หมด",p.id,"w",!p.stock))+"</div>").join("")||'<div class="mut">ยังไม่มีสินค้า</div>'))},
+  +card(`${img(c?.img)}<h2>${esc(cat)}</h2>${c?.note?`<div class="desc">${esc(c.note)}</div>`:""}`)+"<h2>สินค้า</h2>"
+  +(list.map(p=>`<div class="card prod" data-a="buy" data-id="${p.id}">`+`<div>${img(p.img,"thumb")}<b>${esc(p.name)}</b></div>${p.note?`<div class="mut desc">${esc(p.note)}</div>`:""}`+row(`${baht(p.price)}<div class="mut">เหลือ ${p.stock}</div>`,(admin()?btn("edit","แก้สินค้า/รูป",p.id):"")+btn("buy",p.stock?"ซื้อ":"หมด",p.id,"w",!p.stock))+"</div>").join("")||card("ยังไม่มีสินค้า"))},
  wallet:()=>"<h2>เติมเงิน</h2>"+card(`<b>ช่องทางที่ 1: สแกน QR</b>${S.qr?img(S.qr,"qr")+'<div class="mut">แตะรูปเพื่อซูม</div>':""||'<div class="mut">ยังไม่มีรูป QR</div>'}`)+card(`<b>ช่องทางที่ 2: ติดต่อแอดมิน</b><div>${contact()}</div>`)+(admin()?"":btn("top","แจ้งโอนแล้ว","","w"))+(admin()?T:[]).map(t=>card(`${esc(t.profiles?.display_name||who(t.profiles?.email))} · ${baht(t.amount)}<div class="mut">อ้างอิง: ${esc(t.ref)}</div><b>${esc(t.status)}</b> ${admin()&&t.status==="รอ"?btn("topok","อนุมัติ",t.id,"w")+btn("topno","ปฏิเสธ",t.id):""}`)).join(""),
  orders:()=>(admin()?"<h2>ออเดอร์</h2>":"<h2>ประวัติการเติมเกม</h2>"+(note()?card(`<div class="desc">${esc(note())}</div>`):""))+(admin()?`<input id="q" placeholder="ค้นหาชื่อ สินค้า หรือ ID" value="${esc(q)}">`+["ทั้งหมด","รอ","สำเร็จ","ยกเลิก"].map(x=>btn("filter",x,x,x===flt?"on":"")).join(""):"")+((admin()?O.filter(o=>flt==="ทั้งหมด"||o.status===flt):mine(O)).map(o=>`<details class="card" data-o="${o.id}"><summary><b>${esc(admin()?o.profiles?.display_name||who(o.profiles?.email):o.item)}</b> · ${esc(o.status)}</summary><div><b>${esc(o.item)}</b> · ${baht(o.price)}</div><div class="desc">${esc(o.uid)}</div><div class="mut">${esc(o.profiles?.display_name||who(o.profiles?.email))} · ${new Date(o.created_at).toLocaleString("th-TH")}</div>${admin()&&o.message?`<div class="card">ข้อความที่ส่งแล้ว: ${esc(o.message)}</div>`:""}<b>${esc(o.status)}</b> ${admin()?btn("msg","ส่งข้อความ",o.id):""}${admin()&&o.status==="รอ"?btn("ok","สำเร็จ",o.id,"w")+btn("cancel","ยกเลิก+คืนเงิน",o.id):""}</details>`).join("")||"ยังไม่มีรายการ"),
  products:()=>btn("add","+ เพิ่มสินค้า","","w")+P.map(p=>card(row(`${img(p.img,"thumb")}${esc(p.game)} · ${esc(p.name)}<div class="mut">${baht(p.price)} · สต็อก ${p.stock}</div>`,btn("minus","−1",p.id,"",!p.stock)+btn("plus","+1",p.id,"w")+btn("edit","แก้ไข",p.id)+btn("del","ลบ",p.id)))).join(""),
@@ -205,7 +207,7 @@ function draw(){
  if(admin())tabs.push(["orders","ออเดอร์"]);
  if(admin())tabs.push(["products","สินค้า/สต็อก"],["members","สมาชิก"],["settings","ตั้งค่าร้าน"]);
  if(!tabs.some(t=>t[0]===tab))tab="home";
- $("nav").innerHTML=`<div class="ver">เวอร์ชัน ${admin()?"1.0.5.1 (ตัวทดลองแอดมิน)":"1.0.5"}</div>`+tabs.map(([k,l])=>btn("tab",l,k,k===tab?"on":"")).join("");
+ $("nav").innerHTML=`<div class="ver">เวอร์ชัน ${admin()?"1.0.6.1 (ตัวทดลองแอดมิน)":"1.0.6"}</div>`+tabs.map(([k,l])=>btn("tab",l,k,k===tab?"on":"")).join("");
  sessionStorage.setItem("tab",tab);
  $("view").className=shown===tab?"":"in";shown=tab;
  const open=[...document.querySelectorAll("details[data-o][open]")].map(d=>d.dataset.o);
@@ -238,7 +240,7 @@ async function upload(file,dir=""){
  return sb.storage.from("images").getPublicUrl(name).data.publicUrl;
 }
 const whole=(v,min=0)=>{if(!/^\d+$/.test(String(v).trim())||+v<min)throw Error("ตัวเลขไม่ถูกต้อง");return+v};
-const productForm=(p,g)=>ask(p?"แก้ไขสินค้า":"เพิ่มสินค้า",[["game","หมวดหมู่ / ชื่อเกม",p?.game??g],["name","ชื่อสินค้า",p?.name],["price","ราคา",p?.price,"number"],["stock","สต็อก",p?.stock,"number"],["note","รายละเอียดสินค้า / วิธีเติม (ลูกค้าเห็น)",p?.note,"area"],["pic","รูปสินค้า","","file"]],async f=>{
+const productForm=(p,g)=>ask(p?"แก้ไขสินค้า":"เพิ่มสินค้า",[["game","หมวดหมู่ / ชื่อเกม",p?.game??g],["name","ชื่อสินค้า",p?.name],["price","ราคา",p?.price,"number"],["stock","สต็อก",p?.stock,"number"],["note","รายละเอียดสินค้า / วิธีเติม (ลูกค้าเห็น)",p?.note,"area"],["pic","รูปสินค้า (เฉพาะสินค้านี้)","","file"]],async f=>{
  const v={game:f.game.trim(),name:f.name.trim(),price:whole(f.price,1),stock:whole(f.stock),note:f.note.trim()};
  if(!v.game||!v.name)throw Error("กรอกชื่อให้ครบ");
  if(f.pic.size)v.img=await upload(f.pic);
