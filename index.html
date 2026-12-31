@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' https: data:;base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' https://cdn.jsdelivr.net;style-src 'unsafe-inline';img-src https: data:;connect-src https://evqfvdgwuntzuwxfypqu.supabase.co;base-uri 'none'">
 <title>ร้านเติมเกม</title>
 <style>
 *{box-sizing:border-box}
@@ -55,181 +55,126 @@ html{scroll-behavior:smooth}
 <body>
 <header><button id="menu" aria-label="เมนู">☰</button><b id="brand" style="flex:1"></b><div id="me"></div></header>
 <nav id="nav"></nav>
-<main id="view"></main>
+<main id="view">กำลังโหลด...</main>
 <dialog id="dlg"></dialog>
 <dialog id="ad"></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
 <script>
-// ===== แก้ 3 ค่านี้ใน GitHub ทุกคนจะเห็นเหมือนกัน =====
-const CONTACT="";        // ลิงก์ติดต่อแอดมิน เช่น "https://m.me/ชื่อเพจ"
-const QR_FILE="qr.jpg";  // รูป QR ที่อัปโหลดไว้ข้าง index.html
-const AD_FILE="ad.jpg";  // รูปโฆษณา
-const ADMIN="TK15Y", ADMIN_HASH="d1cd1771bdbdff88757f196b1e2195101917a55a3afb1fdb3ee9ee1763d263f8";
-const KEY="shop_v3", SES="shop_v3_user";
+const sb=supabase.createClient("https://evqfvdgwuntzuwxfypqu.supabase.co","sb_publishable_8LhSSKo1klRuWMHgfSXMAA_sJdvAC6w");
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const baht=n=>Number(n).toLocaleString()+" ฿";
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-const hash=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
-const pk=(name,price,stock)=>({id:uid(),name,price,stock});
-const fresh=()=>({name:"MONO TOPUP",note:"ติดต่อแอดมินเพื่อชำระเงิน",users:{},orders:[],tops:[],games:[
- {id:uid(),name:"Roblox",img:"",pk:[pk("400 Robux",165,20),pk("800 Robux",325,10)]},
- {id:uid(),name:"Free Fire",img:"",pk:[pk("100 เพชร",35,50),pk("310 เพชร",99,30)]},
- {id:uid(),name:"Mobile Legends",img:"",pk:[pk("86 เพชร",45,40),pk("172 เพชร",89,25)]}]});
+const run=async q=>{const{data,error}=await q;if(error)throw error;return data};
+let S={},P=[],O=[],T=[],M=[],me=null,tab="home",shown;
+const admin=()=>!!me?.is_admin;
 
-let db;
-try{db=JSON.parse(localStorage.getItem(KEY))}catch{}
-db=db||fresh();
-let me=localStorage.getItem(SES), tab="home";
-const user=()=>Object.hasOwn(db.users,me||"")?db.users[me]:null;
-const admin=()=>me===ADMIN;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch{alert("พื้นที่เก็บข้อมูลเต็ม ลบรูปบางส่วนก่อน")}draw()};
-// ย่อรูปก่อนเก็บ
-async function shrink(file){
- const b=await createImageBitmap(file), k=Math.min(1,640/b.width), c=document.createElement("canvas");
- c.width=b.width*k;c.height=b.height*k;
- const x=c.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);
- return c.toDataURL("image/jpeg",.75);
+async function load(){
+ const{data:{session}}=await sb.auth.getSession();
+ [S,P]=await Promise.all([run(sb.from("settings").select().single()),run(sb.from("products").select().order("game").order("price"))]);
+ me=null;O=[];T=[];M=[];
+ if(session){
+  me=await run(sb.from("profiles").select().eq("id",session.user.id).single());
+  [O,T]=await Promise.all(["orders","topups"].map(t=>run(sb.from(t).select("*,profiles(email)").order("id",{ascending:false}).limit(100))));
+  if(me.is_admin)M=await run(sb.from("profiles").select().order("email"));
+ }
 }
-let shown;
-const login=n=>{me=n;n?localStorage.setItem(SES,n):localStorage.removeItem(SES);tab=n===ADMIN?"orders":"home";draw()};
+const refresh=async()=>{await load();draw()};
 
-// กล่องกรอกข้อมูลใช้ร่วมกันทั้งเว็บ: [key, ป้าย, ค่าเดิม, ชนิด]
-function ask(title,fields,done){
- const d=$("dlg");
- d.innerHTML=`<form><h2>${esc(title)}</h2>${fields.map(([k,l,v="",t="text"])=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" ${t==="file"?'accept="image/*"':""}></label>`).join("")}<button class="w">ตกลง</button><button type="button" id="no">ยกเลิก</button></form>`;
- $("no").onclick=()=>d.close();
- d.firstChild.onsubmit=async e=>{
-  e.preventDefault();
-  const err=await done(Object.fromEntries(new FormData(e.target)));
-  if(err)alert(err);else d.close();
- };
- d.showModal();
-}
-const btn=(act,text,id="",cls="",off=false)=>`<button data-a="${act}" data-id="${esc(id)}" class="${cls}" ${off?"disabled":""}>${text}</button>`;
+const btn=(a,text,id="",cls="",off=false)=>`<button data-a="${a}" data-id="${esc(id)}" class="${cls}" ${off?"disabled":""}>${text}</button>`;
 const card=h=>`<div class="card">${h}</div>`;
 const row=(l,r)=>`<div class="row"><span>${l}</span><span>${r}</span></div>`;
+const img=(src,cls="")=>src?`<img class="${cls}" src="${esc(src)}" alt="">`:"";
+const contact=()=>S.contact?.startsWith("https://")?`<a href="${esc(S.contact)}" target="_blank" rel="noopener"><button class="w">ติดต่อแอดมิน</button></a>`:`<span class="mut">ยังไม่ได้ตั้งลิงก์ติดต่อ</span>`;
+const games=()=>[...new Set(P.map(p=>p.game))];
 
-const pic=(src,cls)=>`<img class="${cls}" src="${esc(src)}" alt="" onerror="this.remove()">`;
-const contact=()=>CONTACT.startsWith("https://")?`<a href="${esc(CONTACT)}" target="_blank" rel="noopener"><button class="w">ติดต่อแอดมิน</button></a>`:`<span class="mut">ยังไม่ได้ตั้งลิงก์ติดต่อแอดมิน</span>`;
 const views={
- home:()=>pic(db.ad||AD_FILE,"hero")+card(`<h2>${esc(db.name)}</h2>${btn("tab","เติมเกม","shop","w")}${btn("tab","เติมเงิน","wallet")}<div>${contact()}</div>`),
- shop:()=>db.games.map(g=>card(`${g.img?`<img src="${esc(g.img)}" alt="">`:""}<h2>${esc(g.name)}</h2>${g.pk.map(p=>row(`${p.img?`<img class="thumb" src="${esc(p.img)}" alt="">`:""}${esc(p.name)} · ${baht(p.price)}<div class="mut">เหลือ ${p.stock}</div>`,btn("buy",p.stock>0?"ซื้อ":"หมด",p.id,"w",p.stock<1))).join("")}`)).join("")||"ยังไม่มีสินค้า",
- orders:()=>"<h2>ออเดอร์</h2>"+(db.orders.filter(o=>admin()||o.user===me).reverse().map(o=>card(`<b>${esc(o.item)}</b> · ${baht(o.price)}<div>UID: ${esc(o.uid)}</div><div class="mut">${esc(o.user)} · ${esc(o.time)}</div>สถานะ: <b>${o.status}</b> ${admin()&&o.status==="รอ"?btn("ok","สำเร็จ",o.id,"w")+btn("cancel","ยกเลิก+คืนเงิน",o.id):""}`)).join("")||"ยังไม่มีรายการ"),
- wallet:()=>`<h2>เติมเงิน</h2>${card(`<b>ช่องทางที่ 1: สแกน QR</b>${pic(db.qr||QR_FILE,"qr")}<div class="mut">${esc(db.note)}</div>`)}${card(`<b>ช่องทางที่ 2: แจ้งแอดมินโดยตรง</b><div>${contact()}</div>`)}${admin()?"":btn("top","แจ้งโอนแล้ว","","w")}`+db.tops.filter(t=>admin()||t.user===me).reverse().map(t=>card(`${esc(t.user)} · ${baht(t.amount)}<div class="mut">อ้างอิง: ${esc(t.ref)}</div><b>${t.status}</b> ${admin()&&t.status==="รอ"?btn("topok","อนุมัติ",t.id,"w")+btn("topno","ปฏิเสธ",t.id):""}`)).join(""),
- products:()=>btn("addgame","+ เพิ่มเกม","","w")+db.games.map(g=>card(`${g.img?`<img src="${esc(g.img)}" alt="">`:""}<h2>${esc(g.name)}</h2>${btn("editgame","แก้ไขเกม",g.id)}${btn("delgame","ลบเกม",g.id)}${btn("addpk","+ แพ็กเกจ",g.id,"w")}${g.pk.map(p=>row(`${esc(p.name)} · ${baht(p.price)} · สต็อก ${p.stock}`,btn("editpk","แก้ไข",p.id)+btn("delpk","ลบ",p.id))).join("")}`)).join(""),
- members:()=>"<h2>สมาชิก</h2>"+(Object.entries(db.users).map(([n,u])=>card(`<b>${esc(n)}</b> · ${baht(u.money)} ${u.ban?"(ถูกระงับ)":""}<div>${btn("money","แก้ยอดเงิน",n)}${btn("pass","ตั้งรหัสใหม่",n)}${btn("ban",u.ban?"ปลดระงับ":"ระงับ",n)}${btn("deluser","ลบ",n)}</div>`)).join("")||"ยังไม่มีสมาชิก"),
- settings:()=>{const s=db.orders.filter(o=>o.status==="สำเร็จ").reduce((a,o)=>a+o.price,0);
-  return `<h2>ภาพรวมและตั้งค่า</h2><div class="stats"><div>ยอดขาย<b>${baht(s)}</b></div><div>ออเดอร์<b>${db.orders.length}</b></div><div>สมาชิก<b>${Object.keys(db.users).length}</b></div></div>}${btn("config","แก้ชื่อร้าน / ช่องทางชำระเงิน","","w")}${btn("media","รูป QR / โฆษณา (เห็นแค่เครื่องนี้)")}${btn("adtoggle",db.adOff?"เปิดโฆษณาเด้ง":"ปิดโฆษณาเด้ง")}${btn("export","สำรองข้อมูล")}${btn("import","กู้คืนข้อมูล")}${btn("reset","ล้างข้อมูลทั้งหมด")}`}
+ home:()=>img(S.ad,"hero")+card(`<h2>${esc(S.shop_name)}</h2>${btn("tab","เติมเกม","shop","w")}${btn("tab","เติมเงิน","wallet")}<div>${contact()}</div>`),
+ shop:()=>games().map(g=>card(`<h2>${esc(g)}</h2>`+P.filter(p=>p.game===g).map(p=>row(`${img(p.img,"thumb")}${esc(p.name)} · ${baht(p.price)}<div class="mut">เหลือ ${p.stock}</div>`,btn("buy",p.stock?"ซื้อ":"หมด",p.id,"w",!p.stock))).join(""))).join("")||card("ยังไม่มีสินค้า"),
+ wallet:()=>"<h2>เติมเงิน</h2>"+card(`<b>ช่องทางที่ 1: สแกน QR</b>${img(S.qr,"qr")||'<div class="mut">ยังไม่มีรูป QR</div>'}`)+card(`<b>ช่องทางที่ 2: ติดต่อแอดมิน</b><div>${contact()}</div>`)+(admin()?"":btn("top","แจ้งโอนแล้ว","","w"))+T.map(t=>card(`${esc(t.profiles?.email)} · ${baht(t.amount)}<div class="mut">อ้างอิง: ${esc(t.ref)}</div><b>${esc(t.status)}</b> ${admin()&&t.status==="รอ"?btn("topok","อนุมัติ",t.id,"w")+btn("topno","ปฏิเสธ",t.id):""}`)).join(""),
+ orders:()=>"<h2>ออเดอร์</h2>"+(O.map(o=>card(`<b>${esc(o.item)}</b> · ${baht(o.price)}<div>UID: ${esc(o.uid)}</div><div class="mut">${esc(o.profiles?.email)} · ${new Date(o.created_at).toLocaleString("th-TH")}</div><b>${esc(o.status)}</b> ${admin()&&o.status==="รอ"?btn("ok","สำเร็จ",o.id,"w")+btn("cancel","ยกเลิก+คืนเงิน",o.id):""}`)).join("")||"ยังไม่มีรายการ"),
+ products:()=>btn("add","+ เพิ่มสินค้า","","w")+P.map(p=>card(row(`${img(p.img,"thumb")}${esc(p.game)} · ${esc(p.name)}<div class="mut">${baht(p.price)} · สต็อก ${p.stock}</div>`,btn("edit","แก้ไข",p.id)+btn("del","ลบ",p.id)))).join(""),
+ members:()=>"<h2>สมาชิก</h2>"+M.map(u=>card(row(`${esc(u.email)}<div class="mut">${baht(u.balance)}</div>`,btn("money","แก้ยอดเงิน",u.id)))).join(""),
+ settings:()=>`<h2>ตั้งค่าร้าน</h2><div class="stats"><div>ยอดขาย<b>${baht(O.filter(o=>o.status==="สำเร็จ").reduce((a,o)=>a+o.price,0))}</b></div><div>ออเดอร์<b>${O.length}</b></div><div>สมาชิก<b>${M.length}</b></div></div>${btn("config","ชื่อร้าน / ลิงก์ติดต่อ","","w")}${btn("media","รูป QR / โฆษณา")}${btn("adtoggle",S.ad_on?"ปิดโฆษณาเด้ง":"เปิดโฆษณาเด้ง")}`
 };
 
 function draw(){
- $("brand").textContent=db.name;
- if(user()?.ban)me=null;
- if(!admin()&&!user())me=null;
- $("me").innerHTML=me?`${esc(me)} ${admin()?"(แอดมิน)":"· "+baht(user().money)} ${btn("out","ออก")}`:btn("in","เข้าสู่ระบบ","","w")+btn("reg","สมัครสมาชิก");
+ $("brand").textContent=S.shop_name;
+ $("me").innerHTML=me?`${admin()?"แอดมิน":baht(me.balance)} ${btn("out","ออก")}`:btn("in","เข้าสู่ระบบ","","w")+btn("reg","สมัคร");
  const tabs=[["home","หน้าหลัก"],["shop","เติมเกม"],["wallet","เติมเงิน"]];
  if(me)tabs.push(["orders","ออเดอร์"]);
- if(admin())tabs.push(["products","สินค้า/สต็อก"],["members","สมาชิก"],["settings","ตั้งค่า"]);
+ if(admin())tabs.push(["products","สินค้า/สต็อก"],["members","สมาชิก"],["settings","ตั้งค่าร้าน"]);
  if(!tabs.some(t=>t[0]===tab))tab="home";
  $("nav").innerHTML=tabs.map(([k,l])=>btn("tab",l,k,k===tab?"on":"")).join("");
  $("view").className=shown===tab?"":"in";shown=tab;
  $("view").innerHTML=views[tab]();
 }
 
-const num=v=>v!==""&&Number.isInteger(+v)&&+v>=0;
-const findPk=id=>{for(const g of db.games){const p=g.pk.find(x=>x.id===id);if(p)return[g,p]}return[]};
-const PIC=["pic","อัปโหลดรูป (ไม่ใส่ก็ได้)","","file"];
-const gameForm=g=>ask(g?"แก้ไขเกม":"เพิ่มเกม",[["name","ชื่อเกม",g?.name],PIC],async f=>{
- if(!f.name.trim())return"กรอกชื่อเกม";
- const t=g||{id:uid(),img:"",pk:[]};
- t.name=f.name;if(f.pic.size)t.img=await shrink(f.pic);
- if(!g)db.games.push(t);save()});
-const pkForm=(g,p)=>ask(p?"แก้ไขสินค้า":"เพิ่มสินค้า",[["name","ชื่อสินค้า",p?.name],["price","ราคา",p?.price,"number"],["stock","สต็อก",p?.stock,"number"],PIC],async f=>{
- if(!f.name.trim()||!num(f.price)||!num(f.stock))return"กรอกข้อมูลให้ถูกต้อง";
- const t=p||pk("",0,0);
- Object.assign(t,{name:f.name,price:+f.price,stock:+f.stock});
- if(f.pic.size)t.img=await shrink(f.pic);
- if(!p)g.pk.push(t);save()});
+function ask(title,fields,done){
+ const d=$("dlg");
+ d.innerHTML=`<form><h2>${esc(title)}</h2>${fields.map(([k,l,v="",t="text"])=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" ${t==="file"?'accept="image/*"':""}></label>`).join("")}<button class="w">ตกลง</button><button type="button" id="no">ยกเลิก</button></form>`;
+ $("no").onclick=()=>d.close();
+ d.firstChild.onsubmit=async e=>{
+  e.preventDefault();
+  const ok=e.target.querySelector(".w");ok.disabled=true;
+  try{await done(Object.fromEntries(new FormData(e.target)));d.close();await refresh()}
+  catch(err){alert(err.message);ok.disabled=false}
+ };
+ d.showModal();
+}
+
+async function upload(file){
+ const b=await createImageBitmap(file),k=Math.min(1,900/b.width),c=document.createElement("canvas");
+ c.width=b.width*k;c.height=b.height*k;
+ c.getContext("2d").drawImage(b,0,0,c.width,c.height);
+ const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.88)),name=Date.now()+".jpg";
+ await run(sb.storage.from("images").upload(name,blob,{contentType:"image/jpeg"}));
+ return sb.storage.from("images").getPublicUrl(name).data.publicUrl;
+}
+const whole=(v,min=0)=>{if(v===""||!Number.isInteger(+v)||+v<min)throw Error("ตัวเลขไม่ถูกต้อง");return+v};
+const productForm=p=>ask(p?"แก้ไขสินค้า":"เพิ่มสินค้า",[["game","ชื่อเกม",p?.game],["name","ชื่อสินค้า",p?.name],["price","ราคา",p?.price,"number"],["stock","สต็อก",p?.stock,"number"],["pic","รูปสินค้า","","file"]],async f=>{
+ const v={game:f.game.trim(),name:f.name.trim(),price:whole(f.price,1),stock:whole(f.stock)};
+ if(!v.game||!v.name)throw Error("กรอกชื่อให้ครบ");
+ if(f.pic.size)v.img=await upload(f.pic);
+ await run(p?sb.from("products").update(v).eq("id",p.id):sb.from("products").insert(v));
+});
+const auth=reg=>ask(reg?"สมัครสมาชิก":"เข้าสู่ระบบ",[["email","อีเมล","","email"],["password","รหัสผ่าน (6 ตัวขึ้นไป)","","password"]],async f=>{
+ await run(reg?sb.auth.signUp(f):sb.auth.signInWithPassword(f));
+});
+const setShop=v=>run(sb.from("settings").update(v).eq("id",1));
+const find=id=>P.find(p=>p.id==id);
 
 const acts={
- tab:id=>{tab=id;$("nav").classList.remove("open");draw();scrollTo(0,0)},
+ tab:id=>{tab=id;$("nav").classList.remove("open");draw();scrollTo(0,0);return refresh()},
+ in:()=>auth(false),
+ reg:()=>auth(true),
+ out:async()=>{await run(sb.auth.signOut());tab="home";await refresh()},
  adclose:()=>$("ad").close(),
- out:()=>login(null),
- in:()=>ask("เข้าสู่ระบบ",[["n","ชื่อผู้ใช้"],["p","รหัสผ่าน","","password"]],async f=>{
-  const lock=JSON.parse(localStorage.getItem("shop_lock")||'{"n":0,"t":0}');
-  if(Date.now()<lock.t)return"ผิดหลายครั้ง รอ 1 นาที";
-  const n=f.n.trim(), h=await hash(f.p);
-  const u=Object.hasOwn(db.users,n)?db.users[n]:null;
-  if(h!==(n===ADMIN?ADMIN_HASH:u?.h)){
-   lock.n++;if(lock.n>=5){lock.n=0;lock.t=Date.now()+60000}
-   localStorage.setItem("shop_lock",JSON.stringify(lock));
-   return"ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"}
-  localStorage.removeItem("shop_lock");
-  if(u?.ban)return"บัญชีถูกระงับ";
-  login(n)}),
- reg:()=>ask("สมัครสมาชิก",[["n","ชื่อผู้ใช้ (อังกฤษ/ตัวเลข 3-20 ตัว)"],["p","รหัสผ่าน (6 ตัวขึ้นไป)","","password"]],async f=>{
-  const n=f.n.trim();
-  if(!/^\w{3,20}$/.test(n)||f.p.length<6)return"ชื่อหรือรหัสไม่ตรงเงื่อนไข";
-  if(n.toLowerCase()===ADMIN.toLowerCase()||Object.hasOwn(db.users,n))return"ชื่อนี้ถูกใช้แล้ว";
-  db.users[n]={h:await hash(f.p),money:0};save();login(n)}),
- buy:id=>{
-  if(!me)return acts.in();
-  if(admin())return alert("ใช้บัญชีสมาชิกเพื่อสั่งซื้อ");
-  const [g,p]=findPk(id);
-  ask(`${g.name} ${p.name} · ${baht(p.price)}`,[["uid","UID / ข้อมูลในเกม"]],f=>{
-   if(!f.uid.trim())return"กรอก UID";
-   if(p.stock<1)return"สินค้าหมด";
-   if(user().money<p.price)return"ยอดเงินไม่พอ";
-   user().money-=p.price;p.stock--;
-   db.orders.push({id:uid(),user:me,pk:p.id,item:g.name+" "+p.name,price:p.price,uid:f.uid,status:"รอ",time:new Date().toLocaleString("th-TH")});
-   tab="orders";save()})},
- top:()=>!me?acts.in():ask("แจ้งเติมเงิน",[["amount","จำนวนเงิน","","number"],["ref","เลขอ้างอิง / เวลาโอน"]],f=>{
-  if(!num(f.amount)||+f.amount<1||!f.ref.trim())return"กรอกให้ครบ";
-  db.tops.push({id:uid(),user:me,amount:+f.amount,ref:f.ref,status:"รอ"});save()})
-};
-const adminActs={
- ok:id=>{db.orders.find(o=>o.id===id).status="สำเร็จ";save()},
- cancel:id=>{const o=db.orders.find(x=>x.id===id), p=findPk(o.pk)[1];
-  o.status="ยกเลิก";if(db.users[o.user])db.users[o.user].money+=o.price;if(p)p.stock++;save()},
- topok:id=>{const t=db.tops.find(x=>x.id===id);if(!db.users[t.user])return alert("ไม่พบสมาชิก");
-  db.users[t.user].money+=t.amount;t.status="อนุมัติ";save()},
- topno:id=>{db.tops.find(x=>x.id===id).status="ปฏิเสธ";save()},
- addgame:()=>gameForm(),
- editgame:id=>gameForm(db.games.find(g=>g.id===id)),
- delgame:id=>{if(confirm("ลบเกมนี้?")){db.games=db.games.filter(g=>g.id!==id);save()}},
- addpk:id=>pkForm(db.games.find(g=>g.id===id)),
- editpk:id=>pkForm(...findPk(id)),
- delpk:id=>{if(confirm("ลบแพ็กเกจนี้?")){const g=findPk(id)[0];g.pk=g.pk.filter(p=>p.id!==id);save()}},
- money:n=>ask("ยอดเงินของ "+n,[["m","ยอดใหม่",db.users[n].money,"number"]],f=>{
-  if(!num(f.m))return"ตัวเลขไม่ถูกต้อง";db.users[n].money=+f.m;save()}),
- pass:n=>ask("รหัสใหม่ของ "+n,[["p","รหัสผ่าน","","password"]],async f=>{
-  if(f.p.length<6)return"6 ตัวขึ้นไป";db.users[n].h=await hash(f.p);save()}),
- ban:n=>{db.users[n].ban=!db.users[n].ban;save()},
- deluser:n=>{if(confirm("ลบ "+n+"?")){delete db.users[n];save()}},
+ buy:id=>{if(!me)return auth(false);const p=find(id);
+  ask(`${p.game} ${p.name} · ${baht(p.price)}`,[["uid","UID / ข้อมูลในเกม"]],f=>run(sb.rpc("buy",{p_id:p.id,p_uid:f.uid.trim()})))},
+ top:()=>me?ask("แจ้งโอนเงิน",[["amount","จำนวนเงิน","","number"],["ref","เวลาโอน / เลขอ้างอิง"]],f=>run(sb.from("topups").insert({amount:whole(f.amount,1),ref:f.ref.trim()}))):auth(false),
+ ok:async id=>{await run(sb.from("orders").update({status:"สำเร็จ"}).eq("id",id));await refresh()},
+ cancel:async id=>{if(confirm("ยกเลิกและคืนเงิน?")){await run(sb.rpc("cancel_order",{o_id:+id}));await refresh()}},
+ topok:async id=>{if(confirm("ตรวจแล้วว่าเงินเข้าจริง?")){await run(sb.rpc("approve_topup",{t_id:+id}));await refresh()}},
+ topno:async id=>{await run(sb.from("topups").update({status:"ปฏิเสธ"}).eq("id",id));await refresh()},
+ add:()=>productForm(),
+ edit:id=>productForm(find(id)),
+ del:async id=>{if(confirm("ลบสินค้านี้?")){await run(sb.from("products").delete().eq("id",id));await refresh()}},
+ money:id=>{const u=M.find(x=>x.id===id);ask("ยอดเงินของ "+u.email,[["m","ยอดใหม่",u.balance,"number"]],f=>run(sb.from("profiles").update({balance:whole(f.m)}).eq("id",id)))},
+ config:()=>ask("ตั้งค่าร้าน",[["shop_name","ชื่อร้าน",S.shop_name],["contact","ลิงก์ติดต่อ (https://...)",S.contact]],f=>setShop(f)),
  media:()=>ask("เปลี่ยนรูป",[["qr","รูป QR","","file"],["ad","รูปโฆษณา","","file"]],async f=>{
-  for(const k of["qr","ad"])if(f[k].size)db[k]=await shrink(f[k]);save()}),
- adtoggle:()=>{db.adOff=!db.adOff;save()},
- config:()=>ask("ตั้งค่าร้าน",[["name","ชื่อร้าน",db.name],["note","ช่องทางชำระเงิน",db.note]],f=>{Object.assign(db,f);save()}),
- export:()=>{const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:"application/json"}));a.download="backup.json";a.click()},
- import:()=>{const i=document.createElement("input");i.type="file";i.accept=".json";
-  i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());
-   if(!d.users||!d.games||!d.orders||!d.tops)throw 0;db=d;save()}catch{alert("ไฟล์ไม่ถูกต้อง")}};i.click()},
- reset:()=>{if(confirm("ล้างข้อมูลทั้งหมด?")){db=fresh();save()}}
+  const v={};for(const k of["qr","ad"])if(f[k].size)v[k]=await upload(f[k]);
+  if(Object.keys(v).length)await setShop(v)}),
+ adtoggle:async()=>{await setShop({ad_on:!S.ad_on});await refresh()}
 };
-document.onclick=e=>{
+document.onclick=async e=>{
  if(e.target.id==="menu")return $("nav").classList.toggle("open");
  if(!e.target.closest("nav"))$("nav").classList.remove("open");
  const b=e.target.closest("[data-a]");if(!b)return;
- const {a,id}=b.dataset;
- if(acts[a])acts[a](id);else if(admin())adminActs[a](id);
+ try{await acts[b.dataset.a](b.dataset.id)}catch(err){alert(err.message)}
 };
-draw();
-if(!db.adOff){
- const im=new Image();
- im.onload=()=>{$("ad").innerHTML=`<img src="${esc(im.src)}" alt="โฆษณา">${btn("adclose","ปิด ✕","","w")}`;if(!$("dlg").open)$("ad").showModal()};
- im.src=db.ad||AD_FILE;
-}
+refresh().then(()=>{
+ if(S.ad_on&&S.ad){$("ad").innerHTML=img(S.ad)+btn("adclose","ปิด ✕","","w");$("ad").showModal()}
+}).catch(err=>$("view").textContent="เชื่อมต่อไม่ได้: "+err.message);
 </script>
 </body>
 </html>
